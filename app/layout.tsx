@@ -12,5 +12,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" data-theme="dark"><body className={`${geist.variable} ${mono.variable}`}>{children}</body></html>;
+  return <html lang="en" data-theme="light"><body className={`${geist.variable} ${mono.variable}`}>{children}</body></html>;
 }

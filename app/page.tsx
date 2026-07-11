@@ -70,7 +70,7 @@ function SectorCard({ sector, onOpen }: { sector: Sector; onOpen: (s: Sector) =>
 
 export default function Home() {
   const [active, setActive] = useState("Dashboard");
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
   const [selectedSector, setSelectedSector] = useState<Sector | null>(null);
   const [selectedCompany, setSelectedCompany] = useState(companies[0]);
   const [query, setQuery] = useState("");
@@ -79,7 +79,14 @@ export default function Home() {
   const [mobileNav, setMobileNav] = useState(false);
   const updated = useMemo(() => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date()), []);
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("gdn-theme");
+    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("gdn-theme", theme);
+  }, [theme]);
   const filtered = companies.filter(c => `${c.ticker} ${c.name} ${c.sector}`.toLowerCase().includes(query.toLowerCase()));
   const go = (item: string) => { setActive(item); setSelectedSector(null); setMobileNav(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
