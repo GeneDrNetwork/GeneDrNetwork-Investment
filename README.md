@@ -1,98 +1,75 @@
-# vinext-starter
+# GeneDrNetwork – Investment
 
-A clean full-stack starter running on
-[vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
-Drizzle support.
+GeneDrNetwork – Investment is a responsive institutional-style research dashboard for artificial intelligence, biotechnology, healthcare, genomics, semiconductors, AI infrastructure, and future technology.
 
-## Prerequisites
+The dashboard uses a professional light theme by default and includes an optional persistent dark theme. It is designed for educational and informational research only and does not provide buy or sell recommendations.
 
-- Node.js `>=22.13.0`
+## Features
 
-## Quick Start
+- Market regime, macro, liquidity, and event dashboards
+- AI industry and biotechnology research views
+- Searchable company analysis with fundamentals, valuation, technical indicators, catalysts, and risks
+- Thematic watchlists and daily research signals
+- Responsive desktop and mobile navigation
+- Light and dark themes with device-local preference storage
+- Public Google Sheets JSON adapter and Google Apps Script integration boundary
+- Architecture ready for scheduled updates through GitHub Actions or financial APIs
+
+## Technology
+
+- React 19 and TypeScript
+- Next-compatible application routing through vinext
+- Vite and Cloudflare Workers-compatible output
+- Plain modular CSS with responsive breakpoints
+
+## Requirements
+
+- Node.js 22.13 or newer
+- npm or pnpm
+
+## Local development
 
 ```bash
 npm install
 npm run dev
+```
+
+Open the local URL printed by the development server.
+
+## Production build
+
+```bash
 npm run build
 ```
 
-This starter does not use `wrangler.jsonc`.
+The production output is written to `dist/`.
 
-## Included Shape
+## Project structure
 
-- edit site code under `app/`
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/schema.ts` starts intentionally empty
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
-
-## Workspace Auth Headers
-
-OpenAI workspace sites can read the current user's email from
-`oai-authenticated-user-email`.
-
-SIWC-authenticated workspace sites may also receive
-`oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty
-`name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by
-`oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
+```text
+app/
+  layout.tsx             Site metadata and root layout
+  page.tsx               Dashboard UI and interactions
+  globals.css            Theme, component, and responsive styles
+  lib/googleSheets.ts    Public Sheets and Apps Script data adapters
+public/                  Static public assets
+worker/                  Cloudflare Worker entry point
+db/ and drizzle/         Optional future persistence layer
+tests/                   Build/render checks
 ```
 
-## Optional Dispatch-Owned ChatGPT Sign-In
+## Google Sheets data integration
 
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs
-optional or required ChatGPT sign-in:
+The adapter in `app/lib/googleSheets.ts` converts a published Google Sheets URL into a JSON endpoint and normalizes rows into records. A separate Apps Script reader is included for a future normalized backend endpoint.
 
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send
-  anonymous visitors through Sign in with ChatGPT.
-- Use `chatGPTSignInPath(returnTo)` and `chatGPTSignOutPath(returnTo)` for
-  browser links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in
-  or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because
-  they depend on per-request identity headers.
+Only use public, non-sensitive sheet data in browser-accessible feeds. API keys and private credentials must be configured through the hosting platform or local environment variables and must never be committed.
 
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the
-OAuth cookies, and identity header injection. Do not implement app routes for
-those reserved paths. Routes that do not import and call the helper remain
-anonymous-compatible.
+## Security
 
-SIWC establishes identity only; it does not prove workspace membership. Use the
-Sites hosting platform's access policy controls for workspace-wide restrictions,
-or enforce explicit server-side membership or allowlist checks.
+- `.env*`, private keys, generated output, dependencies, and local tool state are excluded by `.gitignore`.
+- Do not store API keys, passwords, access tokens, or private financial data in source files.
+- The Settings inputs are placeholders for future secure hosting integration; they do not embed credentials in the repository.
 
-Use SIWC for account pages, user-specific dashboards, saved records, and write
-actions tied to the current ChatGPT user. Leave public content anonymous.
+## Disclaimer
 
-## Useful Commands
-
-- `npm run dev`: start local development
-- `npm run build`: verify the vinext build output
-- `npm test`: build the starter and verify its rendered loading skeleton
-- `npm run db:generate`: generate Drizzle migrations after schema changes
-
-## Learn More
-
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+GeneDrNetwork – Investment is for educational and informational purposes only. It does not provide financial, investment, legal, tax, or medical advice. All investments involve risk.
