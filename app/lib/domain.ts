@@ -79,4 +79,10 @@ export interface DashboardPayload {
   breadth: { advancing: number | null; declining: number | null; ratio: number | null };
   providers: ProviderStatus[];
   refreshedAt: string;
+  automation?: {
+    latestStatus: string | null;
+    lastSuccessfulAt: string | null;
+    latestError: string | null;
+    warningCount: number;
+  };
 }

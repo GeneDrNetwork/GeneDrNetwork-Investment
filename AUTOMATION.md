@@ -4,7 +4,7 @@
 
 The workflow targets **4:30 PM America/New_York on every NYSE trading day**.
 
-Two UTC triggers are intentionally configured—20:30 and 21:30 UTC—because Eastern Time changes between daylight and standard time. The application accepts only the trigger that resolves to the 4:25–4:40 PM Eastern window. It then checks weekends and the official NYSE holiday calendar before starting any work.
+Two UTC triggers are intentionally configured—20:30 and 21:30 UTC—because Eastern Time changes between daylight and standard time. The application accepts only the trigger that resolves to the 4:20–5:20 PM Eastern window, allowing for normal GitHub Actions scheduling delays while rejecting the duplicate 3:30/5:30 PM trigger. It then checks weekends and the official NYSE holiday calendar before starting any work.
 
 NYSE source: [Holidays & Trading Hours](https://www.nyse.com/trade/hours-calendars). Holiday dates currently cover 2025–2028 in `app/lib/scheduler/nyseCalendar.ts`. Update the list when NYSE publishes another year.
 
@@ -37,6 +37,7 @@ Set all values in the deployment platform, not in source control.
 | `SCHEDULER_SECRET` | Bearer token for GitHub Actions and server cron |
 | `CRON_SECRET` | Bearer token supplied by Vercel Cron |
 | `ADMIN_TOKEN` | Authenticates Admin Dashboard operations and report downloads |
+| `SITE_BYPASS_TOKEN` | Allows identity-less schedulers through a private Sites sign-in gate |
 | `OPENAI_API_KEY` | Enables server-side AI analysis |
 | `OPENAI_MODEL` | Model override; defaults to `gpt-5.4-mini` |
 | `RESEND_API_KEY` | Enables report email delivery |
@@ -55,8 +56,9 @@ In **Repository → Settings → Secrets and variables → Actions**, create:
 
 - `DASHBOARD_URL`: deployment origin without a trailing slash
 - `SCHEDULER_SECRET`: the same value configured on the server
+- `SITE_BYPASS_TOKEN`: the Sites API bypass credential for private deployments
 
-Enable Actions. The workflow runs twice on weekdays for DST coverage; the server rejects the nonmatching trigger and all nontrading days. Use **Run workflow** for a scheduler test. A workflow dispatch still observes the time gate; use the Admin Dashboard for an immediate manual run.
+Enable Actions. The workflow runs twice on weekdays for DST coverage; the server rejects the nonmatching trigger and all nontrading days. Use **Run workflow** with `test` for an immediate deterministic storage/report test that skips paid AI and email calls, or `full` for the complete configured pipeline. Manual runs bypass the market-time gate and remain authenticated and logged.
 
 ## Vercel Cron setup
 
@@ -78,7 +80,7 @@ Make `scripts/run-daily-intelligence.sh` executable and install two weekday cron
 30 21 * * 1-5 DASHBOARD_URL=https://your-host SCHEDULER_SECRET=replace-me /absolute/path/scripts/run-daily-intelligence.sh
 ```
 
-Use a secure secrets file or scheduler secret store instead of putting a real token directly in a world-readable crontab.
+Use a secure secrets file or scheduler secret store instead of putting a real token directly in a world-readable crontab. Add `SITE_BYPASS_TOKEN` to that secure environment only when the deployment uses the private Sites access gate.
 
 ## Cloudflare/Sites scheduled handler
 

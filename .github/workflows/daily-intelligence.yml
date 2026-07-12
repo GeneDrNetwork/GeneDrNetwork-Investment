@@ -7,6 +7,15 @@ on:
     - cron: "30 20 * * 1-5"
     - cron: "30 21 * * 1-5"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode (test avoids paid AI and email calls)"
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - full
 
 concurrency:
   group: daily-investment-intelligence
@@ -15,16 +24,30 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Run daily workflow
+      - name: Validate required configuration
         env:
           DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
           SCHEDULER_SECRET: ${{ secrets.SCHEDULER_SECRET }}
         run: |
           test -n "$DASHBOARD_URL"
           test -n "$SCHEDULER_SECRET"
-          curl --fail-with-body --retry 3 --retry-all-errors \
-            --max-time 300 \
+
+      - name: Run daily workflow
+        env:
+          DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
+          SCHEDULER_SECRET: ${{ secrets.SCHEDULER_SECRET }}
+          SITE_BYPASS_TOKEN: ${{ secrets.SITE_BYPASS_TOKEN }}
+          UPDATE_TRIGGER: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'github' }}
+          UPDATE_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'full' }}
+        run: |
+          set -- \
+            --fail-with-body --retry 3 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 15 --max-time 480 \
             -X POST \
-            -H "Authorization: Bearer $SCHEDULER_SECRET" \
-            "$DASHBOARD_URL/api/scheduler/refresh?trigger=github"
+            -H "Authorization: Bearer $SCHEDULER_SECRET"
+          if [ -n "$SITE_BYPASS_TOKEN" ]; then
+            set -- "$@" -H "OAI-Sites-Authorization: Bearer $SITE_BYPASS_TOKEN"
+          fi
+          curl "$@" "$DASHBOARD_URL/api/scheduler/refresh?trigger=$UPDATE_TRIGGER&mode=$UPDATE_MODE"
