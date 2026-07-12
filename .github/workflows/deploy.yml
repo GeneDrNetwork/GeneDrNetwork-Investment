@@ -24,21 +24,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build website
-        run: npm run build
+      - name: Prepare Pages site
+        run: |
+          mkdir _site
+          cp index.html 404.html _site/
+          cp public/favicon.svg _site/
+          touch _site/.nojekyll
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'
+          path: ./_site
 
       - name: Deploy to GitHub Pages
         id: deployment
