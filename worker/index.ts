@@ -5,6 +5,7 @@ import handler from "vinext/server/app-router-entry";
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  REPORTS: R2Bucket;
   IMAGES: {
     input(stream: ReadableStream): {
       transform(options: Record<string, unknown>): {
@@ -41,6 +42,12 @@ const worker = {
     }
 
     return handler.fetch(request, env, ctx);
+  },
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+    const { isScheduledWindow } = await import("../app/lib/scheduler/nyseCalendar");
+    if (!isScheduledWindow()) return;
+    const { runDailyWorkflow } = await import("../app/lib/automation/workflow");
+    ctx.waitUntil(runDailyWorkflow(env, "cron"));
   },
 };
 

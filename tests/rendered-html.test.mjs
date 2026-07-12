@@ -1,87 +1,35 @@
 import assert from "node:assert/strict";
-import { access, readFile, readdir } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
-const developmentPreviewMeta =
-  /<meta(?=[^>]*\bname=["']codex-preview["'])(?=[^>]*\bcontent=["']development["'])[^>]*>/i;
-const templateRoot = new URL("../", import.meta.url);
-const previewRoot = new URL("../app/_sites-preview/", import.meta.url);
-
-async function render() {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
-
-  return worker.fetch(
-    new Request("http://localhost/", {
-      headers: { accept: "text/html" },
-    }),
-    {
-      ASSETS: {
-        fetch: async () => new Response("Not found", { status: 404 }),
-      },
-    },
-    {
-      waitUntil() {},
-      passThroughOnException() {},
-    },
-  );
-}
-
-test("server-renders the starter loading skeleton", async () => {
-  const response = await render();
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
-
-  const html = await response.text();
-  assert.match(html, developmentPreviewMeta);
-  assert.match(html, /<title>Your site is taking shape<\/title>/i);
-  assert.match(html, /Codex is working/);
-  assert.match(html, /Your site is taking shape/);
-  assert.match(html, /Codex is building the first version/);
-  assert.match(html, /react-loading-skeleton/);
-  assert.match(html, /role="status"/);
+const root = new URL("../", import.meta.url);
+test("production bundle contains dashboard and API routes", async () => {
+  await access(new URL("dist/server/index.js", root));
+  const manifest = await readFile(new URL("dist/client/.vite/manifest.json", root), "utf8").catch(() => "{}");
+  assert.ok(manifest.length > 2);
+  const page = await readFile(new URL("app/components/DashboardApp.tsx", root), "utf8");
+  for (const section of ["AI Industry", "Biotechnology", "Company Analysis", "Market Trends", "News", "Watchlist", "Daily Signals", "Settings"]) assert.match(page, new RegExp(section));
 });
 
-test("keeps the loading skeleton scoped and disposable", async () => {
-  const [preview, css, page, layout, packageJson, files] = await Promise.all([
-    readFile(new URL("SkeletonPreview.tsx", previewRoot), "utf8"),
-    readFile(new URL("preview.css", previewRoot), "utf8"),
-    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../package.json", import.meta.url), "utf8"),
-    readdir(previewRoot),
+test("server routes and provider boundaries are present", async () => {
+  for (const path of ["app/api/dashboard/route.ts", "app/api/health/route.ts", "app/api/search/route.ts", "app/api/watchlists/route.ts", "app/api/scheduler/refresh/route.ts", "app/api/admin/route.ts", "app/api/reports/[id]/route.ts", "app/lib/providers/types.ts", "app/lib/server/resilientFetch.ts", "app/lib/automation/workflow.ts", "app/lib/automation/analysis.ts", "app/lib/automation/reports.ts", "app/lib/scheduler/nyseCalendar.ts", ".github/workflows/daily-intelligence.yml", "vercel.json", ".env.example"]) await access(new URL(path, root));
+  const dashboard = await readFile(new URL("app/components/DashboardApp.tsx", root), "utf8");
+  assert.doesNotMatch(dashboard, /gho_|github_pat_|sk-[A-Za-z0-9]{20,}/);
+});
+
+test("automation is NYSE gated, versioned, and fail-safe", async () => {
+  const [calendar, workflow, fetcher, envExample] = await Promise.all([
+    readFile(new URL("app/lib/scheduler/nyseCalendar.ts", root), "utf8"),
+    readFile(new URL("app/lib/automation/workflow.ts", root), "utf8"),
+    readFile(new URL("app/lib/server/resilientFetch.ts", root), "utf8"),
+    readFile(new URL(".env.example", root), "utf8"),
   ]);
-
-  assert.deepEqual(files.sort(), ["SkeletonPreview.tsx", "preview.css"]);
-  assert.match(preview, /from "react-loading-skeleton"/);
-  assert.match(preview, /baseColor="#eceae7"/);
-  assert.match(preview, /highlightColor="#f9f8f6"/);
-  assert.match(preview, /duration=\{2\.8\}/);
-  assert.match(preview, /sites-skeleton-search-placeholder/);
-  assert.match(packageJson, /"react-loading-skeleton": "3\.5\.0"/);
-
-  const shellIndex = preview.indexOf('className="sites-skeleton-shell"');
-  const statusIndex = preview.indexOf('className="sites-skeleton-status"');
-  assert.ok(shellIndex >= 0 && statusIndex > shellIndex);
-  assert.match(css, /position:\s*fixed/);
-  assert.match(css, /inset:\s*0/);
-  assert.match(css, /opacity:\s*0\.52/);
-  assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.doesNotMatch(css, /#020617|canvas|pets|progress/i);
-  assert.doesNotMatch(
-    preview,
-    /loading-spinner|status-mark|status-progress|canvas|cookie|random/i,
-  );
-
-  assert.match(page, /export const metadata:\s*Metadata/);
-  assert.match(page, /"codex-preview": "development"/);
-  assert.match(page, /<SkeletonPreview \/>/);
-  assert.match(layout, /title:\s*"Starter Project"/);
-  assert.doesNotMatch(layout, /codex-preview|_sites-preview|themeColor|\bViewport\b/);
-  assert.doesNotMatch(css, /(^|\s)(html|body)\s*\{/m);
-
-  await assert.rejects(
-    access(new URL("public/_sites-preview", templateRoot)),
-  );
+  assert.match(calendar, /America\/New_York/);
+  assert.match(calendar, /2026-07-03/);
+  assert.match(calendar, /isNyseTradingDay/);
+  assert.match(workflow, /run_key/);
+  assert.match(workflow, /reportCadence/);
+  assert.match(workflow, /company_reports/);
+  assert.match(fetcher, /Using stale cached provider response/);
+  for (const name of ["SCHEDULER_SECRET", "ADMIN_TOKEN", "OPENAI_API_KEY", "RESEND_API_KEY"]) assert.match(envExample, new RegExp(`${name}=`));
 });
